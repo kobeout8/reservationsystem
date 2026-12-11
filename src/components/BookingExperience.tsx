@@ -132,7 +132,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
       return;
     }
     if (!specialRequests.trim() || !guestEmail.trim() || !guestPhone.trim()) {
-      setErrorMsg("Please fill in your Full Instagram name, email address, and phone number.");
+      setErrorMsg("Please fill in your full name, email address, and phone number.");
       return;
     }
 
@@ -408,14 +408,14 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
                       <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#6E6256]">
-                        Full Instagram name *
+                        Full Name *
                       </label>
                       <input
                         type="text"
                         required
                         value={specialRequests}
                         onChange={(e) => setSpecialRequests(e.target.value)}
-                        placeholder="@yourhandle"
+                        placeholder="Your full name"
                         className="w-full border border-[#DDD2BF] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/50 focus:border-[#556B57] focus:outline-none"
                       />
                     </div>
