@@ -148,7 +148,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           guestName: instagramName,
           guestEmail: guestEmail.trim(),
           guestPhone: guestPhone.trim(),
-          specialRequests: instagramName,
+          specialRequests: null,
         }),
       });
 

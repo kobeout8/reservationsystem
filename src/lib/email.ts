@@ -105,28 +105,24 @@ export async function sendReservationConfirmationEmail(
                         <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;">Assigned Table</td>
                         <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${params.tableName}</td>
                       </tr>
-                      ${
-                        params.specialRequests
-                          ? `<tr>
-                              <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;vertical-align:top;">Special Requests</td>
-                              <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${params.specialRequests}</td>
-                            </tr>`
-                          : ""
-                      }
+                      <tr>
+                        <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;">Guest Name</td>
+                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${params.guestName}</td>
+                      </tr>
                     </table>
                   </td>
                 </tr>
               </table>
 
               <p style="margin:0 0 18px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#6E6256;text-align:center;">
-                Please click the button below to view and confirm your reservation.
+                Please click the button below to confirm your reservation.
               </p>
 
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;">
                 <tr>
                   <td align="center">
                     <a href="${confirmUrl}" style="display:inline-block;background-color:#556B57;color:#FFFDF8;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:1.8px;text-transform:uppercase;text-decoration:none;padding:14px 28px;border:1px solid #556B57;">
-                      Confirm Reservation
+                      Click to Confirm Reservation
                     </a>
                   </td>
                 </tr>

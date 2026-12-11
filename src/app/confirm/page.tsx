@@ -84,9 +84,13 @@ export default async function ConfirmPage({
                   {params.party ? `${params.party} Guests` : "—"}
                 </span>
               </div>
-              <div className="flex justify-between py-2">
+              <div className="flex justify-between border-b border-[#EAE2D3] py-2">
                 <span className="text-[#6E6256]">Assigned Table</span>
                 <span className="font-medium text-[#2E2620]">{params.table || "—"}</span>
+              </div>
+              <div className="flex justify-between py-2">
+                <span className="text-[#6E6256]">Guest Name</span>
+                <span className="font-medium text-[#2E2620]">{params.name || "—"}</span>
               </div>
             </div>
 
