@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock, Users, Sparkles, AlertCircle, Check, X } from "lucide-react";
+import { Calendar, Sparkles, AlertCircle, Check, X } from "lucide-react";
 import type { AvailabilitySlot, SiteSettings } from "@/lib/types";
-import { BotanicalFlourish } from "./BotanicalFlourish";
+import { BotanicalCrest, BotanicalFlourish, CornerFiligree } from "./BotanicalFlourish";
 
 interface BookingExperienceProps {
   settings: SiteSettings;
@@ -20,6 +20,25 @@ function formatDateChip(isoDate: string): { weekday: string; monthDay: string } 
   };
 }
 
+function ChapterHeading({ numeral, title }: { numeral: string; title: string }) {
+  return (
+    <div className="mb-5 text-center">
+      <div className="mb-1.5 flex items-center justify-center gap-3">
+        <span className="h-px w-10 bg-[#C8B18E]/70" />
+        <span className="h-1.5 w-1.5 rotate-45 bg-[#C48B84]/70" />
+        <span className="font-serif-display text-sm italic tracking-[0.2em] text-[#556B57]">
+          {numeral}
+        </span>
+        <span className="h-1.5 w-1.5 rotate-45 bg-[#C48B84]/70" />
+        <span className="h-px w-10 bg-[#C8B18E]/70" />
+      </div>
+      <h3 className="font-serif-display text-2xl font-medium tracking-wide text-[#2E2620]">
+        {title}
+      </h3>
+    </div>
+  );
+}
+
 export function BookingExperience({ settings, initialDate }: BookingExperienceProps) {
   const router = useRouter();
 
@@ -30,7 +49,6 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [selectedSlotId, setSelectedSlotId] = useState<number | null>(null);
 
-  const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
@@ -82,7 +100,6 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           router.replace(`/?date=${nextDate}`, { scroll: false });
         }
 
-        // Clear selected slot if it's no longer available
         if (selectedSlotId) {
           const stillAvailable = (data.slots || []).some(
             (s: AvailabilitySlot) => s.id === selectedSlotId && s.available
@@ -114,7 +131,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
 
   const heroFrameClass =
     settings.hero_frame_style === "arch"
-      ? "rounded-t-[160px] rounded-b-sm"
+      ? "rounded-t-[170px] rounded-b-sm"
       : settings.hero_frame_style === "oval"
       ? "rounded-[999px]"
       : "rounded-sm";
@@ -191,25 +208,29 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
   }
 
   return (
-    <main className="min-h-screen px-4 py-8 sm:py-12">
+    <main className="min-h-screen px-4 py-8 sm:py-14">
       <div className="mx-auto max-w-3xl">
         <div className="stationery-outer sepia-shadow">
-          <div className="stationery-inner px-5 py-8 sm:px-12 sm:py-12">
-            {/* Header & Hero */}
+          <div className="stationery-inner px-6 py-10 sm:px-14 sm:py-14">
+            <CornerFiligree />
+
+            {/* Header & Double-Molded French Salon Hero */}
             <header className="text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#556B57]">
-                {settings.eyebrow_tagline}
+              <BotanicalCrest className="mb-3" />
+              <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-[#556B57]">
+                <span className="text-[#C48B84]">✦</span> {settings.eyebrow_tagline}{" "}
+                <span className="text-[#C48B84]">✦</span>
               </p>
-              <h1 className="font-serif-display mt-2 text-4xl font-normal tracking-wide text-[#2E2620] sm:text-5xl">
+              <h1 className="font-serif-display mt-2.5 text-4xl font-normal tracking-wide text-[#2E2620] sm:text-6xl">
                 {settings.restaurant_name}
               </h1>
 
               {settings.hero_image_url && (
-                <div className="mx-auto mt-7 max-w-xl">
+                <div className="mx-auto mt-8 max-w-xl">
                   <div
-                    className={`overflow-hidden border border-[#C8B18E] bg-[#FAF6F0] p-1.5 shadow-sm ${heroFrameClass}`}
+                    className={`border-2 border-[#BFA37A] bg-[#E9EFE6] p-2 shadow-md ${heroFrameClass}`}
                   >
-                    <div className={`overflow-hidden ${heroFrameClass}`}>
+                    <div className={`overflow-hidden border border-[#C8B18E]/70 ${heroFrameClass}`}>
                       <img
                         src={settings.hero_image_url}
                         alt={settings.restaurant_name}
@@ -221,50 +242,43 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                 </div>
               )}
 
-              <BotanicalFlourish className="my-7" />
+              <BotanicalFlourish className="my-8" />
 
-              <h2 className="font-serif-display text-2xl font-medium text-[#2E2620] sm:text-3xl">
+              <h2 className="font-serif-display text-3xl font-medium tracking-wide text-[#2E2620] sm:text-4xl">
                 {settings.booking_title}
               </h2>
-              <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-[#6E6256]">
+              <p className="font-serif-display mx-auto mt-2 max-w-lg text-base italic leading-relaxed text-[#6E6256]">
                 {settings.welcome_subtitle}
               </p>
             </header>
 
             {redirectNotice && (
-              <div className="mt-6 flex items-start gap-2.5 border border-[#C8B18E] bg-[#FAF6F0] px-4 py-3 text-xs text-[#2E2620]">
+              <div className="mt-7 flex items-start gap-2.5 border border-[#C8B18E] bg-[#F5EDE0] px-4 py-3 text-xs text-[#2E2620]">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#556B57]" />
                 <span>{redirectNotice}</span>
               </div>
             )}
 
             {errorMsg && (
-              <div className="mt-6 flex items-start gap-2.5 border border-red-300 bg-red-50/80 px-4 py-3 text-sm text-red-900">
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
+              <div className="mt-7 flex items-start gap-2.5 border border-[#C48B84] bg-[#FAF1EC] px-4 py-3 text-sm text-[#7A3530]">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#A14B44]" />
                 <span>{errorMsg}</span>
               </div>
             )}
 
             {!loading && openDates.length === 0 ? (
-              <div className="mt-10 border border-[#DDD2BF] bg-[#FAF6F0] px-6 py-10 text-center">
+              <div className="mt-10 border border-[#C8B18E] bg-[#F5EDE0] px-6 py-12 text-center">
                 <Calendar className="mx-auto h-7 w-7 text-[#556B57]" />
-                <p className="font-serif-display mt-3 text-xl text-[#2E2620]">
+                <p className="font-serif-display mt-3 text-2xl text-[#2E2620]">
                   No upcoming dining dates are currently open for reservation. Please check back soon.
                 </p>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="mt-10 space-y-9">
-                {/* Section 1: Date */}
+              <form onSubmit={handleSubmit} className="mt-12 space-y-10">
+                {/* Chapter I: Date */}
                 <section>
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[#C8B18E] bg-[#FAF6F0] text-xs font-bold text-[#556B57]">
-                      1
-                    </span>
-                    <h3 className="font-serif-display text-xl font-medium text-[#2E2620]">
-                      {settings.section_1_title}
-                    </h3>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+                  <ChapterHeading numeral="I" title={settings.section_1_title} />
+                  <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
                     {openDates.slice(0, 15).map((d) => {
                       const { weekday, monthDay } = formatDateChip(d);
                       const isSelected = selectedDate === d;
@@ -276,20 +290,20 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                             setSelectedDate(d);
                             setRedirectNotice(null);
                           }}
-                          className={`flex flex-col items-center border px-3 py-2.5 text-center transition ${
+                          className={`flex flex-col items-center rounded-t-2xl rounded-b-sm border px-3 py-3 text-center transition ${
                             isSelected
-                              ? "border-[#556B57] bg-[#556B57] text-[#FFFDF8] shadow-sm"
-                              : "border-[#DDD2BF] bg-[#FAF6F0] text-[#2E2620] hover:border-[#C8B18E] hover:bg-[#F7F2E9]"
+                              ? "border-[#556B57] bg-[#556B57] text-[#FFFDF8] shadow-md ring-1 ring-inset ring-[#E5D3B3]/60"
+                              : "border-[#C8B18E] bg-[#F5EDE0] text-[#2E2620] hover:border-[#B88B84] hover:bg-[#FAF1EC]"
                           }`}
                         >
                           <span
-                            className={`text-[10px] font-bold uppercase tracking-widest ${
+                            className={`text-[10px] font-bold uppercase tracking-[0.2em] ${
                               isSelected ? "text-[#FAF6F0]/90" : "text-[#6E6256]"
                             }`}
                           >
                             {weekday}
                           </span>
-                          <span className="font-serif-display mt-0.5 text-base font-medium">
+                          <span className="font-serif-display mt-0.5 text-lg font-medium">
                             {monthDay}
                           </span>
                         </button>
@@ -298,17 +312,12 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                   </div>
                 </section>
 
-                {/* Section 2: Party Size */}
+                <div className="border-t border-dashed border-[#D7C3A5]" />
+
+                {/* Chapter II: Party Size */}
                 <section>
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[#C8B18E] bg-[#FAF6F0] text-xs font-bold text-[#556B57]">
-                      2
-                    </span>
-                    <h3 className="font-serif-display text-xl font-medium text-[#2E2620]">
-                      {settings.section_2_title}
-                    </h3>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
+                  <ChapterHeading numeral="II" title={settings.section_2_title} />
+                  <div className="flex flex-wrap justify-center gap-2.5">
                     {Array.from({ length: Math.max(1, maxCapacity) }, (_, i) => i + 1).map(
                       (num) => {
                         const isSelected = partySize === num;
@@ -317,15 +326,17 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                             key={num}
                             type="button"
                             onClick={() => setPartySize(num)}
-                            className={`flex items-center gap-1.5 border px-4 py-2 text-sm transition ${
+                            className={`rounded-full border px-5 py-2 text-sm transition ${
                               isSelected
-                                ? "border-[#556B57] bg-[#556B57] text-[#FFFDF8]"
-                                : "border-[#DDD2BF] bg-[#FAF6F0] text-[#2E2620] hover:border-[#C8B18E]"
+                                ? "border-[#556B57] bg-[#556B57] text-[#FFFDF8] shadow-sm ring-1 ring-inset ring-[#E5D3B3]/60"
+                                : "border-[#C8B18E] bg-[#F5EDE0] text-[#2E2620] hover:border-[#B88B84] hover:bg-[#FAF1EC]"
                             }`}
                           >
-                            <Users className="h-3.5 w-3.5 opacity-75" />
-                            <span>
-                              {num} {num === 1 ? "Guest" : "Guests"}
+                            <span className="font-serif-display mr-1 text-base italic font-semibold">
+                              {num}
+                            </span>
+                            <span className="text-xs uppercase tracking-wider">
+                              {num === 1 ? "Guest" : "Guests"}
                             </span>
                           </button>
                         );
@@ -333,37 +344,34 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                     )}
                   </div>
                   {settings.large_party_notice && (
-                    <p className="mt-2.5 text-xs italic text-[#6E6256]">
+                    <p className="mx-auto mt-4 max-w-lg border border-[#C48B84]/45 bg-[#FAF1EC]/80 px-4 py-2.5 text-center text-xs italic text-[#6E6256]">
                       {settings.large_party_notice}
                     </p>
                   )}
                 </section>
 
-                {/* Section 3: Time Slots */}
+                <div className="border-t border-dashed border-[#D7C3A5]" />
+
+                {/* Chapter III: Time Slots */}
                 <section>
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[#C8B18E] bg-[#FAF6F0] text-xs font-bold text-[#556B57]">
-                      3
-                    </span>
-                    <h3 className="font-serif-display text-xl font-medium text-[#2E2620]">
-                      {settings.section_3_title}
-                    </h3>
-                  </div>
+                  <ChapterHeading numeral="III" title={settings.section_3_title} />
 
                   {loading ? (
-                    <p className="text-sm text-[#6E6256]">Checking available tables...</p>
+                    <p className="text-center text-sm italic text-[#6E6256]">
+                      Checking available salon tables...
+                    </p>
                   ) : slots.length === 0 ? (
-                    <p className="text-sm text-[#6E6256]">
+                    <p className="text-center text-sm italic text-[#6E6256]">
                       No seating times are configured for this date.
                     </p>
                   ) : (
-                    <div className="space-y-4">
+                    <div className="space-y-6">
                       {Object.entries(groupedSlots).map(([period, periodSlots]) => (
                         <div key={period}>
-                          <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#6E6256]">
-                            {period}
+                          <p className="font-serif-display mb-3 text-center text-base italic tracking-wide text-[#556B57]">
+                            — {period} Service —
                           </p>
-                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                             {periodSlots.map((slot) => {
                               const isSelected = selectedSlotId === slot.id;
                               return (
@@ -372,19 +380,18 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                                   type="button"
                                   disabled={!slot.available}
                                   onClick={() => setSelectedSlotId(slot.id)}
-                                  className={`flex items-center justify-between border px-3.5 py-2.5 text-left transition ${
+                                  className={`flex items-center justify-between rounded-lg border px-4 py-3 text-left transition ${
                                     !slot.available
-                                      ? "cursor-not-allowed border-[#EAE2D3] bg-[#F7F2E9]/60 text-[#6E6256]/50 line-through"
+                                      ? "cursor-not-allowed border-[#E2D6C1] bg-[#F5EDE0]/50 text-[#6E6256]/45 line-through"
                                       : isSelected
-                                      ? "border-[#556B57] bg-[#556B57] text-[#FFFDF8]"
-                                      : "border-[#DDD2BF] bg-[#FAF6F0] text-[#2E2620] hover:border-[#C8B18E]"
+                                      ? "border-[#556B57] bg-[#556B57] text-[#FFFDF8] shadow-sm ring-1 ring-inset ring-[#E5D3B3]/60"
+                                      : "border-[#C8B18E] bg-[#F5EDE0] text-[#2E2620] hover:border-[#B88B84] hover:bg-[#FAF1EC]"
                                   }`}
                                 >
-                                  <span className="flex items-center gap-2 text-sm font-medium">
-                                    <Clock className="h-3.5 w-3.5 opacity-75" />
+                                  <span className="font-serif-display text-base font-medium tracking-wide">
                                     {slot.label}
                                   </span>
-                                  {isSelected && <Check className="h-4 w-4" />}
+                                  {isSelected && <Check className="h-4 w-4 shrink-0" />}
                                 </button>
                               );
                             })}
@@ -395,19 +402,14 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                   )}
                 </section>
 
-                {/* Section 4: Guest Details */}
+                <div className="border-t border-dashed border-[#D7C3A5]" />
+
+                {/* Chapter IV: Guest Details */}
                 <section>
-                  <div className="mb-3 flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border border-[#C8B18E] bg-[#FAF6F0] text-xs font-bold text-[#556B57]">
-                      4
-                    </span>
-                    <h3 className="font-serif-display text-xl font-medium text-[#2E2620]">
-                      {settings.section_4_title}
-                    </h3>
-                  </div>
+                  <ChapterHeading numeral="IV" title={settings.section_4_title} />
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#6E6256]">
+                      <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-[#6E6256]">
                         Full Name *
                       </label>
                       <input
@@ -416,11 +418,11 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                         value={specialRequests}
                         onChange={(e) => setSpecialRequests(e.target.value)}
                         placeholder="Your full name"
-                        className="w-full border border-[#DDD2BF] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/50 focus:border-[#556B57] focus:outline-none"
+                        className="w-full rounded-sm border border-[#C8B18E] bg-[#F7F1E6] px-4 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/55 focus:border-[#556B57] focus:bg-[#FCF8F0] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#6E6256]">
+                      <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-[#6E6256]">
                         Email Address *
                       </label>
                       <input
@@ -429,11 +431,11 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                         value={guestEmail}
                         onChange={(e) => setGuestEmail(e.target.value)}
                         placeholder="claire@example.com"
-                        className="w-full border border-[#DDD2BF] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/50 focus:border-[#556B57] focus:outline-none"
+                        className="w-full rounded-sm border border-[#C8B18E] bg-[#F7F1E6] px-4 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/55 focus:border-[#556B57] focus:bg-[#FCF8F0] focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#6E6256]">
+                      <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.18em] text-[#6E6256]">
                         Phone Number *
                       </label>
                       <input
@@ -442,7 +444,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                         value={guestPhone}
                         onChange={(e) => setGuestPhone(e.target.value)}
                         placeholder="(555) 234-5678"
-                        className="w-full border border-[#DDD2BF] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/50 focus:border-[#556B57] focus:outline-none"
+                        className="w-full rounded-sm border border-[#C8B18E] bg-[#F7F1E6] px-4 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/55 focus:border-[#556B57] focus:bg-[#FCF8F0] focus:outline-none"
                       />
                     </div>
                   </div>
@@ -452,7 +454,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                   <button
                     type="submit"
                     disabled={submitting || !selectedSlotId}
-                    className="flex w-full items-center justify-center gap-2 border border-[#556B57] bg-[#556B57] px-6 py-3.5 text-sm font-bold uppercase tracking-[0.18em] text-[#FFFDF8] transition hover:bg-[#435745] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="salon-seal-btn flex w-full items-center justify-center gap-2.5 px-6 py-4 text-xs font-bold uppercase tracking-[0.22em] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Sparkles className="h-4 w-4" />
                     {submitting ? "Confirming Your Table..." : settings.submit_button_label}
@@ -461,8 +463,8 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
               </form>
             )}
 
-            <footer className="mt-10 border-t border-[#DDD2BF] pt-6 text-center">
-              <p className="text-[11px] uppercase tracking-[0.18em] text-[#6E6256]">
+            <footer className="mt-12 border-t border-[#D7C3A5] pt-6 text-center">
+              <p className="text-[11px] uppercase tracking-[0.2em] text-[#6E6256]">
                 {settings.footer_note}
               </p>
             </footer>
@@ -472,26 +474,28 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
 
       {showConfirmModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2E2620]/50 px-4 py-6 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2E2620]/55 px-4 py-6 backdrop-blur-[2px]"
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-modal-title"
         >
           <div className="w-full max-w-md">
             <div className="stationery-outer sepia-shadow relative">
-              <div className="stationery-inner relative px-6 py-7 sm:px-8">
+              <div className="stationery-inner relative px-6 py-8 sm:px-8">
+                <CornerFiligree />
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => setShowConfirmModal(false)}
                   aria-label="Close confirmation modal"
-                  className="absolute right-4 top-4 p-1.5 text-[#6E6256] transition hover:text-[#2E2620] disabled:cursor-not-allowed disabled:opacity-40"
+                  className="absolute right-4 top-4 z-10 p-1.5 text-[#6E6256] transition hover:text-[#2E2620] disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   <X className="h-4 w-4" />
                 </button>
 
                 <div className="text-center">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#556B57]">
+                  <BotanicalCrest className="mb-2" />
+                  <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#556B57]">
                     {settings.restaurant_name}
                   </p>
                   <h3
@@ -500,13 +504,13 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                   >
                     Review Your Reservation
                   </h3>
-                  <p className="mt-1 text-xs text-[#6E6256]">
+                  <p className="font-serif-display mt-1 text-sm italic text-[#6E6256]">
                     Please verify your details before we reserve your table.
                   </p>
                 </div>
 
-                <div className="mt-5 border border-[#DDD2BF] bg-[#FAF6F0] p-4 text-sm">
-                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                <div className="mt-5 border border-[#C8B18E] bg-[#F5EDE0] p-4 text-sm">
+                  <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                     <span className="text-[#6E6256]">Date</span>
                     <span className="font-medium text-[#2E2620]">
                       {selectedDate
@@ -514,23 +518,23 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                         : "—"}
                     </span>
                   </div>
-                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                  <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                     <span className="text-[#6E6256]">Seating Time</span>
                     <span className="font-medium text-[#2E2620]">
                       {slots.find((s) => s.id === selectedSlotId)?.label || "—"}
                     </span>
                   </div>
-                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                  <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                     <span className="text-[#6E6256]">Party Size</span>
                     <span className="font-medium text-[#2E2620]">
                       {partySize} {partySize === 1 ? "Guest" : "Guests"}
                     </span>
                   </div>
-                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                  <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                     <span className="text-[#6E6256]">Guest Name</span>
                     <span className="font-medium text-[#2E2620]">{specialRequests.trim()}</span>
                   </div>
-                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                  <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                     <span className="text-[#6E6256]">Email Address</span>
                     <span className="font-medium text-[#2E2620]">{guestEmail.trim()}</span>
                   </div>
@@ -545,7 +549,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                     type="button"
                     disabled={submitting}
                     onClick={handleConfirmBooking}
-                    className="flex w-full items-center justify-center gap-2 border border-[#556B57] bg-[#556B57] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#FFFDF8] transition hover:bg-[#435745] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="salon-seal-btn flex w-full items-center justify-center gap-2 px-5 py-3.5 text-xs font-bold uppercase tracking-[0.16em] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     {submitting
