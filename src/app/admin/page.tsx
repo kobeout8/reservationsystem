@@ -1,4 +1,4 @@
-import { isAdminAuthenticated } from "@/lib/auth";
+import { getCalendarFeedToken, isAdminAuthenticated } from "@/lib/auth";
 import { getSiteSettings } from "@/lib/settings";
 import { AdminLoginForm } from "@/components/AdminLoginForm";
 import { AdminDashboard } from "@/components/AdminDashboard";
@@ -15,5 +15,6 @@ export default async function AdminPage() {
     return <AdminLoginForm restaurantName={settings.restaurant_name} />;
   }
 
-  return <AdminDashboard initialSettings={settings} />;
+  const calendarFeedToken = await getCalendarFeedToken();
+  return <AdminDashboard initialSettings={settings} calendarFeedToken={calendarFeedToken} />;
 }

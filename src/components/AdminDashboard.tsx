@@ -14,6 +14,8 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
+  Copy,
+  Smartphone,
 } from "lucide-react";
 import type {
   HeroFrameStyle,
@@ -25,9 +27,10 @@ import type {
 
 interface AdminDashboardProps {
   initialSettings: SiteSettings;
+  calendarFeedToken: string;
 }
 
-export function AdminDashboard({ initialSettings }: AdminDashboardProps) {
+export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDashboardProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"reservations" | "settings">("reservations");
   const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
@@ -422,6 +425,43 @@ export function AdminDashboard({ initialSettings }: AdminDashboardProps) {
         {/* TAB 1: DAILY RESERVATIONS */}
         {activeTab === "reservations" && (
           <div className="space-y-6">
+            {/* iPhone Calendar Sync Card */}
+            <div className="flex flex-wrap items-center justify-between gap-4 border border-[#C8B18E] bg-[#FAF6F0] px-5 py-3.5">
+              <div className="flex items-center gap-3">
+                <Smartphone className="h-5 w-5 shrink-0 text-[#556B57]" />
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#2E2620]">
+                    iPhone Calendar Sync
+                  </p>
+                  <p className="text-xs text-[#6E6256]">
+                    Subscribe once to automatically sync confirmed reservations to Apple Calendar.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`webcal://${typeof window !== "undefined" ? window.location.host : "localhost:3000"}/api/calendar/feed?token=${calendarFeedToken}`}
+                  className="border border-[#556B57] bg-[#556B57] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-[#FFFDF8] transition hover:bg-[#435745]"
+                >
+                  Subscribe on iPhone Calendar
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const host =
+                      typeof window !== "undefined" ? window.location.host : "localhost:3000";
+                    const url = `https://${host}/api/calendar/feed?token=${calendarFeedToken}`;
+                    navigator.clipboard?.writeText(url);
+                    showToast("ok", "Calendar feed URL copied to clipboard.");
+                  }}
+                  className="flex items-center gap-1.5 border border-[#C8B18E] bg-[#FFFDF8] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-[#2E2620] transition hover:border-[#556B57]"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Feed URL
+                </button>
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-4 border border-[#DDD2BF] bg-[#FFFDF8] p-5">
               <div className="flex items-center gap-3">
                 <label className="text-xs font-bold uppercase tracking-wider text-[#6E6256]">

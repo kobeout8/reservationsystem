@@ -88,3 +88,20 @@ export async function isAdminAuthenticated(): Promise<boolean> {
     return false;
   }
 }
+
+export async function getCalendarFeedToken(): Promise<string> {
+  const digest = await hmacSign("calendar-feed:v1", getSessionSecret());
+  return digest.slice(0, 32);
+}
+
+export async function verifyCalendarFeedToken(token: string | null): Promise<boolean> {
+  if (!token) return false;
+  const expected = await getCalendarFeedToken();
+  if (token.length !== expected.length) return false;
+
+  let diff = 0;
+  for (let i = 0; i < token.length; i++) {
+    diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  return diff === 0;
+}
