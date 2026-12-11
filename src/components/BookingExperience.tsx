@@ -130,13 +130,14 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
       setErrorMsg("Please select an available seating time.");
       return;
     }
-    if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) {
-      setErrorMsg("Please fill in your name, email address, and phone number.");
+    if (!specialRequests.trim() || !guestEmail.trim() || !guestPhone.trim()) {
+      setErrorMsg("Please fill in your Full Instagram name, email address, and phone number.");
       return;
     }
 
     setSubmitting(true);
     try {
+      const instagramName = specialRequests.trim();
       const res = await fetch("/api/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -144,10 +145,10 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           date: selectedDate,
           timeSlotId: selectedSlotId,
           partySize,
-          guestName: guestName.trim(),
+          guestName: instagramName,
           guestEmail: guestEmail.trim(),
           guestPhone: guestPhone.trim(),
-          specialRequests: specialRequests.trim() || null,
+          specialRequests: instagramName,
         }),
       });
 
@@ -391,16 +392,16 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                     </h3>
                   </div>
                   <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
+                    <div className="sm:col-span-2">
                       <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#6E6256]">
-                        Full Name *
+                        Full Instagram name *
                       </label>
                       <input
                         type="text"
                         required
-                        value={guestName}
-                        onChange={(e) => setGuestName(e.target.value)}
-                        placeholder="Claire Laurent"
+                        value={specialRequests}
+                        onChange={(e) => setSpecialRequests(e.target.value)}
+                        placeholder="@yourhandle"
                         className="w-full border border-[#DDD2BF] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/50 focus:border-[#556B57] focus:outline-none"
                       />
                     </div>
@@ -427,18 +428,6 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                         value={guestPhone}
                         onChange={(e) => setGuestPhone(e.target.value)}
                         placeholder="(555) 234-5678"
-                        className="w-full border border-[#DDD2BF] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/50 focus:border-[#556B57] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-bold uppercase tracking-wider text-[#6E6256]">
-                        Special Requests
-                      </label>
-                      <input
-                        type="text"
-                        value={specialRequests}
-                        onChange={(e) => setSpecialRequests(e.target.value)}
-                        placeholder="Allergies, celebration, garden seating..."
                         className="w-full border border-[#DDD2BF] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/50 focus:border-[#556B57] focus:outline-none"
                       />
                     </div>
