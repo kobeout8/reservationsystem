@@ -81,20 +81,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const origin = request.headers.get("origin") || new URL(request.url).origin;
     const settings = await getSiteSettings();
-    await sendReservationConfirmationEmail({
-      to: created.guest_email,
-      guestName: created.guest_name,
-      confirmationCode: created.confirmation_code,
-      reservationDate: created.reservation_date,
-      timeSlotLabel: created.time_slot_label,
-      tableName: created.table_name,
-      partySize: created.party_size,
-      specialRequests: created.special_requests,
-      settings,
-    });
+    const { sent: emailSent, error: emailError } =
+      await sendReservationConfirmationEmail({
+        to: created.guest_email,
+        guestName: created.guest_name,
+        confirmationCode: created.confirmation_code,
+        reservationDate: created.reservation_date,
+        timeSlotLabel: created.time_slot_label,
+        tableName: created.table_name,
+        partySize: created.party_size,
+        specialRequests: created.special_requests,
+        settings,
+        origin,
+      });
 
-    return NextResponse.json({ reservation: created }, { status: 201 });
+    return NextResponse.json(
+      { reservation: created, emailSent, emailError: emailError || null },
+      { status: 201 }
+    );
   } catch (err) {
     console.error("[Reservations API] Error:", err);
     return NextResponse.json(

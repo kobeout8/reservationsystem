@@ -11,6 +11,7 @@ interface SendConfirmationEmailParams {
   partySize: number;
   specialRequests?: string | null;
   settings: SiteSettings;
+  origin: string;
 }
 
 function formatDisplayDate(isoDate: string): string {
@@ -37,8 +38,17 @@ export async function sendReservationConfirmationEmail(
   const resend = new Resend(apiKey);
   const from =
     process.env.RESEND_FROM_EMAIL ||
-    `${params.settings.restaurant_name} <reservations@resend.dev>`;
+    `${params.settings.restaurant_name} <onboarding@resend.dev>`;
   const formattedDate = formatDisplayDate(params.reservationDate);
+  const confirmUrl = `${params.origin}/confirm?code=${encodeURIComponent(
+    params.confirmationCode
+  )}&date=${encodeURIComponent(params.reservationDate)}&time=${encodeURIComponent(
+    params.timeSlotLabel
+  )}&party=${params.partySize}&table=${encodeURIComponent(
+    params.tableName
+  )}&name=${encodeURIComponent(params.guestName)}&email=${encodeURIComponent(
+    params.to
+  )}`;
 
   const html = `
 <!DOCTYPE html>
@@ -104,6 +114,20 @@ export async function sendReservationConfirmationEmail(
                           : ""
                       }
                     </table>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 18px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#6E6256;text-align:center;">
+                Please click the button below to view and confirm your reservation.
+              </p>
+
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;">
+                <tr>
+                  <td align="center">
+                    <a href="${confirmUrl}" style="display:inline-block;background-color:#556B57;color:#FFFDF8;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:1.8px;text-transform:uppercase;text-decoration:none;padding:14px 28px;border:1px solid #556B57;">
+                      Confirm Reservation
+                    </a>
                   </td>
                 </tr>
               </table>
