@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Lato } from "next/font/google";
-import { getSiteSettings } from "@/lib/settings";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/settings";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -16,18 +16,17 @@ const lato = Lato({
   variable: "--font-lato",
 });
 
-export async function generateMetadata(): Promise<Metadata> {
-  const settings = await getSiteSettings();
-  return {
-    title: `${settings.restaurant_name} — ${settings.booking_title}`,
-    description: settings.welcome_subtitle,
-    openGraph: {
-      title: `${settings.restaurant_name} — ${settings.booking_title}`,
-      description: settings.welcome_subtitle,
-      images: settings.hero_image_url ? [{ url: settings.hero_image_url }] : [],
-    },
-  };
-}
+export const metadata: Metadata = {
+  title: `${DEFAULT_SITE_SETTINGS.restaurant_name} — ${DEFAULT_SITE_SETTINGS.booking_title}`,
+  description: DEFAULT_SITE_SETTINGS.welcome_subtitle,
+  openGraph: {
+    title: `${DEFAULT_SITE_SETTINGS.restaurant_name} — ${DEFAULT_SITE_SETTINGS.booking_title}`,
+    description: DEFAULT_SITE_SETTINGS.welcome_subtitle,
+    images: DEFAULT_SITE_SETTINGS.hero_image_url
+      ? [{ url: DEFAULT_SITE_SETTINGS.hero_image_url }]
+      : [],
+  },
+};
 
 export default function RootLayout({
   children,
