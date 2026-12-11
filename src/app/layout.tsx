@@ -20,10 +20,11 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "https://reservationsystem.vercel.app"
   ),
-  title: `${DEFAULT_SITE_SETTINGS.restaurant_name} — ${DEFAULT_SITE_SETTINGS.booking_title}`,
+  title: `Seriously Bakery — ${DEFAULT_SITE_SETTINGS.booking_title}`,
   description: DEFAULT_SITE_SETTINGS.welcome_subtitle,
   openGraph: {
-    title: `${DEFAULT_SITE_SETTINGS.restaurant_name} — ${DEFAULT_SITE_SETTINGS.booking_title}`,
+    siteName: "Seriously Bakery",
+    title: `Seriously Bakery — ${DEFAULT_SITE_SETTINGS.booking_title}`,
     description: DEFAULT_SITE_SETTINGS.welcome_subtitle,
     images: DEFAULT_SITE_SETTINGS.hero_image_url
       ? [{ url: DEFAULT_SITE_SETTINGS.hero_image_url }]
