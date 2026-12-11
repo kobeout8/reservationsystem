@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Calendar, Clock, Users, Sparkles, AlertCircle, Check } from "lucide-react";
+import { Calendar, Clock, Users, Sparkles, AlertCircle, Check, X } from "lucide-react";
 import type { AvailabilitySlot, SiteSettings } from "@/lib/types";
 import { BotanicalFlourish } from "./BotanicalFlourish";
 
@@ -37,6 +37,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [redirectNotice, setRedirectNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -118,7 +119,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
       ? "rounded-[999px]"
       : "rounded-sm";
 
-  async function handleSubmit(e: React.FormEvent) {
+  function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
 
@@ -135,6 +136,17 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
       return;
     }
 
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(guestEmail.trim())) {
+      setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+
+    setShowConfirmModal(true);
+  }
+
+  async function handleConfirmBooking() {
+    setErrorMsg(null);
     setSubmitting(true);
     try {
       const instagramName = specialRequests.trim();
@@ -154,6 +166,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
 
       const data = await res.json();
       if (!res.ok) {
+        setShowConfirmModal(false);
         setErrorMsg(data.error || "Could not complete your reservation.");
         setSubmitting(false);
         return;
@@ -171,6 +184,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
       });
       router.push(`/confirm?${query.toString()}`);
     } catch {
+      setShowConfirmModal(false);
       setErrorMsg("An unexpected error occurred. Please try again.");
       setSubmitting(false);
     }
@@ -455,6 +469,95 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           </div>
         </div>
       </div>
+
+      {showConfirmModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2E2620]/50 px-4 py-6 backdrop-blur-[1px]"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-modal-title"
+        >
+          <div className="w-full max-w-md">
+            <div className="stationery-outer sepia-shadow relative">
+              <div className="stationery-inner relative px-6 py-7 sm:px-8">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setShowConfirmModal(false)}
+                  aria-label="Close confirmation modal"
+                  className="absolute right-4 top-4 p-1.5 text-[#6E6256] transition hover:text-[#2E2620] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+
+                <div className="text-center">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#556B57]">
+                    {settings.restaurant_name}
+                  </p>
+                  <h3
+                    id="confirm-modal-title"
+                    className="font-serif-display mt-1.5 text-2xl font-medium text-[#2E2620]"
+                  >
+                    Review Your Reservation
+                  </h3>
+                  <p className="mt-1 text-xs text-[#6E6256]">
+                    Please verify your details before we reserve your table.
+                  </p>
+                </div>
+
+                <div className="mt-5 border border-[#DDD2BF] bg-[#FAF6F0] p-4 text-sm">
+                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                    <span className="text-[#6E6256]">Date</span>
+                    <span className="font-medium text-[#2E2620]">
+                      {selectedDate
+                        ? `${formatDateChip(selectedDate).weekday}, ${formatDateChip(selectedDate).monthDay}`
+                        : "—"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                    <span className="text-[#6E6256]">Seating Time</span>
+                    <span className="font-medium text-[#2E2620]">
+                      {slots.find((s) => s.id === selectedSlotId)?.label || "—"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                    <span className="text-[#6E6256]">Party Size</span>
+                    <span className="font-medium text-[#2E2620]">
+                      {partySize} {partySize === 1 ? "Guest" : "Guests"}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                    <span className="text-[#6E6256]">Guest Name</span>
+                    <span className="font-medium text-[#2E2620]">{specialRequests.trim()}</span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#EAE2D3] py-2">
+                    <span className="text-[#6E6256]">Email Address</span>
+                    <span className="font-medium text-[#2E2620]">{guestEmail.trim()}</span>
+                  </div>
+                  <div className="flex justify-between py-2">
+                    <span className="text-[#6E6256]">Phone Number</span>
+                    <span className="font-medium text-[#2E2620]">{guestPhone.trim()}</span>
+                  </div>
+                </div>
+
+                <div className="mt-6">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleConfirmBooking}
+                    className="flex w-full items-center justify-center gap-2 border border-[#556B57] bg-[#556B57] px-5 py-3 text-xs font-bold uppercase tracking-[0.16em] text-[#FFFDF8] transition hover:bg-[#435745] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {submitting
+                      ? "Reserving Your Table..."
+                      : "Yes, I want to make a reservation"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

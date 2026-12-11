@@ -114,20 +114,6 @@ export async function sendReservationConfirmationEmail(
                 </tr>
               </table>
 
-              <p style="margin:0 0 18px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#6E6256;text-align:center;">
-                Please click the button below to confirm your reservation.
-              </p>
-
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom:24px;">
-                <tr>
-                  <td align="center">
-                    <a href="${confirmUrl}" style="display:inline-block;background-color:#556B57;color:#FFFDF8;font-family:Arial,Helvetica,sans-serif;font-size:13px;font-weight:bold;letter-spacing:1.8px;text-transform:uppercase;text-decoration:none;padding:14px 28px;border:1px solid #556B57;">
-                      Click to Confirm Reservation
-                    </a>
-                  </td>
-                </tr>
-              </table>
-
               <p style="margin:0 0 24px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#6E6256;text-align:center;">
                 If your plans change or you need to adjust your party size, please contact us with your confirmation code.
               </p>
