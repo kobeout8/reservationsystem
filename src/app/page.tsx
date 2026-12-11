@@ -1,7 +1,7 @@
 import { getSiteSettings } from "@/lib/settings";
 import { BookingExperience } from "@/components/BookingExperience";
 
-export const instant = false;
+export const dynamic = "force-dynamic";
 
 export default async function HomePage({
   searchParams,

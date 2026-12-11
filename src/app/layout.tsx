@@ -17,6 +17,9 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://reservationsystem.vercel.app"
+  ),
   title: `${DEFAULT_SITE_SETTINGS.restaurant_name} — ${DEFAULT_SITE_SETTINGS.booking_title}`,
   description: DEFAULT_SITE_SETTINGS.welcome_subtitle,
   openGraph: {

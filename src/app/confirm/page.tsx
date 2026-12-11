@@ -3,7 +3,7 @@ import { CheckCircle2, ArrowLeft } from "lucide-react";
 import { getSiteSettings } from "@/lib/settings";
 import { BotanicalFlourish } from "@/components/BotanicalFlourish";
 
-export const instant = false;
+export const dynamic = "force-dynamic";
 
 function formatDisplayDate(isoDate?: string): string {
   if (!isoDate) return "";
