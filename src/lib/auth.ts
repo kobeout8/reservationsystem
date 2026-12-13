@@ -14,11 +14,11 @@ export function getAdminPassword(): string {
   if (!process.env.ADMIN_PASSWORD) {
     if (process.env.NODE_ENV !== "production") {
       console.warn(
-        "[Admin Auth] ADMIN_PASSWORD is not set. Falling back to default development password."
+        "[Admin Auth] ADMIN_PASSWORD is not set. Falling back to default password."
       );
-      return "admin1234";
+      return "angela&simbabuibui";
     }
-    return "admin1234";
+    return "angela&simbabuibui";
   }
   return process.env.ADMIN_PASSWORD;
 }
