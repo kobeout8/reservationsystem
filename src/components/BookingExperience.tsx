@@ -52,6 +52,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
   const [specialRequests, setSpecialRequests] = useState("");
+  const [website, setWebsite] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -178,6 +179,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           guestEmail: guestEmail.trim(),
           guestPhone: guestPhone.trim(),
           specialRequests: null,
+          website,
         }),
       });
 
@@ -445,6 +447,21 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                         onChange={(e) => setGuestPhone(e.target.value)}
                         placeholder="(555) 234-5678"
                         className="w-full rounded-sm border border-[#C8B18E] bg-[#F7F1E6] px-4 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/55 focus:border-[#556B57] focus:bg-[#FCF8F0] focus:outline-none"
+                      />
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                    >
+                      <label htmlFor="website">Website</label>
+                      <input
+                        id="website"
+                        name="website"
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={website}
+                        onChange={(e) => setWebsite(e.target.value)}
                       />
                     </div>
                   </div>

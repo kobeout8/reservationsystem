@@ -2,17 +2,41 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import { getSiteSettings } from "@/lib/settings";
 import { sendReservationConfirmationEmail } from "@/lib/email";
+import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const RESERVATION_LIMIT = 5;
+const RESERVATION_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
-  if (!isSupabaseConfigured()) {
+  const clientIp = getClientIp(request);
+  const rateCheck = consumeRateLimit(
+    `reservations:${clientIp}`,
+    RESERVATION_LIMIT,
+    RESERVATION_WINDOW_MS
+  );
+
+  if (!rateCheck.allowed) {
     return NextResponse.json(
-      { error: "Reservation service is not configured." },
-      { status: 503 }
+      {
+        error:
+          "You have made too many reservation attempts recently. Please wait 15 minutes and try again.",
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateCheck.retryAfterSeconds) },
+      }
     );
   }
 
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return NextResponse.json(
+        { error: "Invalid reservation request payload." },
+        { status: 400 }
+      );
+    }
+
     const {
       date,
       timeSlotId,
@@ -21,7 +45,23 @@ export async function POST(request: NextRequest) {
       guestEmail,
       guestPhone,
       specialRequests,
+      website,
     } = body;
+
+    // Honeypot protection: reject if hidden `website` field is non-empty
+    if (website !== undefined && website !== null && String(website).trim() !== "") {
+      return NextResponse.json(
+        { error: "Unable to process reservation request." },
+        { status: 400 }
+      );
+    }
+
+    if (!isSupabaseConfigured()) {
+      return NextResponse.json(
+        { error: "Reservation service is not configured." },
+        { status: 503 }
+      );
+    }
 
     if (!date || !timeSlotId || !partySize || !guestName || !guestEmail || !guestPhone) {
       return NextResponse.json(
