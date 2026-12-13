@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Calendar, Sparkles, AlertCircle, Check, X } from "lucide-react";
+import { Calendar, Sparkles, AlertCircle, Check, X, Lock } from "lucide-react";
 import type { AvailabilitySlot, SiteSettings } from "@/lib/types";
 import { BotanicalCrest, BotanicalFlourish, CornerFiligree } from "./BotanicalFlourish";
 
@@ -223,6 +224,15 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
   return (
     <main className="min-h-screen px-4 py-8 sm:py-14">
       <div className="mx-auto max-w-3xl">
+        <div className="mb-3 flex justify-start">
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-1.5 rounded-sm border border-[#C8B18E] bg-[#FAF6F0]/90 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#6E6256] shadow-xs transition hover:border-[#556B57] hover:text-[#556B57]"
+          >
+            <Lock className="h-3 w-3" />
+            <span>Admin</span>
+          </Link>
+        </div>
         <div className="stationery-outer sepia-shadow">
           <div className="stationery-inner px-6 py-10 sm:px-14 sm:py-14">
             <CornerFiligree />

@@ -54,6 +54,10 @@ CREATE TABLE IF NOT EXISTS public.time_slots (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- 4b. Reminder email tracking column on reservations
+ALTER TABLE IF EXISTS public.reservations
+  ADD COLUMN IF NOT EXISTS reminder_sent_at TIMESTAMPTZ;
+
 -- 5. Update atomic RPC
 CREATE OR REPLACE FUNCTION public.create_reservation(
   p_date DATE,

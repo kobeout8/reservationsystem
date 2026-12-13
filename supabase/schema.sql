@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS public.reservations (
   guest_phone TEXT NOT NULL,
   special_requests TEXT,
   status TEXT NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
+  reminder_sent_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
