@@ -48,10 +48,11 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
   const [maxCapacity, setMaxCapacity] = useState<number>(8);
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [selectedSlotId, setSelectedSlotId] = useState<number | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
 
+  const [guestName, setGuestName] = useState("");
   const [guestEmail, setGuestEmail] = useState("");
   const [guestPhone, setGuestPhone] = useState("");
-  const [specialRequests, setSpecialRequests] = useState("");
   const [website, setWebsite] = useState("");
 
   const [loading, setLoading] = useState(true);
@@ -64,7 +65,6 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
     let active = true;
     async function loadAvailability() {
       setLoading(true);
-      setErrorMsg(null);
       try {
         const params = new URLSearchParams();
         if (selectedDate) params.set("date", selectedDate);
@@ -73,7 +73,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
         const res = await fetch(`/api/availability?${params.toString()}`, {
           cache: "no-store",
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!active) return;
 
         if (!res.ok) {
@@ -83,9 +83,16 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
         }
 
         const dates: string[] = data.openDates || [];
+        const serverMaxCap = Number(data.maxCapacity || 0);
+        const serverSlots: AvailabilitySlot[] = data.slots || [];
+
         setOpenDates(dates);
-        setMaxCapacity(data.maxCapacity || 0);
-        setSlots(data.slots || []);
+        setMaxCapacity(serverMaxCap);
+        setSlots(serverSlots);
+
+        if (serverMaxCap > 0 && partySize > serverMaxCap) {
+          setPartySize(serverMaxCap);
+        }
 
         if (dates.length === 0) {
           setSelectedDate("");
@@ -98,14 +105,14 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           }
           const nextDate = data.nearestOpenDate || dates[0];
           setSelectedDate(nextDate);
+          setSelectedSlotId(null);
           router.replace(`/?date=${nextDate}`, { scroll: false });
-        }
-
-        if (selectedSlotId) {
-          const stillAvailable = (data.slots || []).some(
-            (s: AvailabilitySlot) => s.id === selectedSlotId && s.available
-          );
-          if (!stillAvailable) setSelectedSlotId(null);
+        } else {
+          setSelectedSlotId((prev) => {
+            if (!prev) return null;
+            const stillAvailable = serverSlots.some((s) => s.id === prev && s.available);
+            return stillAvailable ? prev : null;
+          });
         }
       } catch {
         if (active) setErrorMsg("Unable to connect to reservation service.");
@@ -118,7 +125,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
     return () => {
       active = false;
     };
-  }, [selectedDate, partySize, initialDate, router, selectedSlotId]);
+  }, [selectedDate, partySize, initialDate, router, refreshTick]);
 
   const groupedSlots = useMemo(() => {
     const groups: Record<string, AvailabilitySlot[]> = {};
@@ -141,6 +148,9 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
     e.preventDefault();
     setErrorMsg(null);
 
+    if (loading || maxCapacity === 0) {
+      return;
+    }
     if (!selectedDate) {
       setErrorMsg("Please select an open dining date.");
       return;
@@ -149,7 +159,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
       setErrorMsg("Please select an available seating time.");
       return;
     }
-    if (!specialRequests.trim() || !guestEmail.trim() || !guestPhone.trim()) {
+    if (!guestName.trim() || !guestEmail.trim() || !guestPhone.trim()) {
       setErrorMsg("Please fill in your full name, email address, and phone number.");
       return;
     }
@@ -167,7 +177,6 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      const instagramName = specialRequests.trim();
       const res = await fetch("/api/reservations", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -175,7 +184,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           date: selectedDate,
           timeSlotId: selectedSlotId,
           partySize,
-          guestName: instagramName,
+          guestName: guestName.trim(),
           guestEmail: guestEmail.trim(),
           guestPhone: guestPhone.trim(),
           specialRequests: null,
@@ -183,11 +192,12 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setShowConfirmModal(false);
         setErrorMsg(data.error || "Could not complete your reservation.");
         setSubmitting(false);
+        setRefreshTick((t) => t + 1);
         return;
       }
 
@@ -206,6 +216,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
       setShowConfirmModal(false);
       setErrorMsg("An unexpected error occurred. Please try again.");
       setSubmitting(false);
+      setRefreshTick((t) => t + 1);
     }
   }
 
@@ -289,7 +300,11 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                           key={d}
                           type="button"
                           onClick={() => {
-                            setSelectedDate(d);
+                            if (d !== selectedDate) {
+                              setSelectedDate(d);
+                              setSelectedSlotId(null);
+                              setErrorMsg(null);
+                            }
                             setRedirectNotice(null);
                           }}
                           className={`flex flex-col items-center rounded-t-2xl rounded-b-sm border px-3 py-3 text-center transition ${
@@ -319,15 +334,22 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                 {/* Chapter II: Party Size */}
                 <section>
                   <ChapterHeading numeral="II" title={settings.section_2_title} />
-                  <div className="flex flex-wrap justify-center gap-2.5">
-                    {Array.from({ length: Math.max(1, maxCapacity) }, (_, i) => i + 1).map(
-                      (num) => {
+                  {maxCapacity === 0 && !loading ? (
+                    <p className="text-center text-sm italic text-[#6E6256]">
+                      No tables are currently available for online booking.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap justify-center gap-2.5">
+                      {Array.from({ length: maxCapacity }, (_, i) => i + 1).map((num) => {
                         const isSelected = partySize === num;
                         return (
                           <button
                             key={num}
                             type="button"
-                            onClick={() => setPartySize(num)}
+                            onClick={() => {
+                              setPartySize(num);
+                              setErrorMsg(null);
+                            }}
                             className={`rounded-full border px-5 py-2 text-sm transition ${
                               isSelected
                                 ? "border-[#556B57] bg-[#556B57] text-[#FFFDF8] shadow-sm ring-1 ring-inset ring-[#E5D3B3]/60"
@@ -342,9 +364,9 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                             </span>
                           </button>
                         );
-                      }
-                    )}
-                  </div>
+                      })}
+                    </div>
+                  )}
                   {settings.large_party_notice && (
                     <p className="mx-auto mt-4 max-w-lg border border-[#C48B84]/45 bg-[#FAF1EC]/80 px-4 py-2.5 text-center text-xs italic text-[#6E6256]">
                       {settings.large_party_notice}
@@ -417,8 +439,8 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                       <input
                         type="text"
                         required
-                        value={specialRequests}
-                        onChange={(e) => setSpecialRequests(e.target.value)}
+                        value={guestName}
+                        onChange={(e) => setGuestName(e.target.value)}
                         placeholder="Your full name"
                         className="w-full rounded-sm border border-[#C8B18E] bg-[#F7F1E6] px-4 py-2.5 text-sm text-[#2E2620] placeholder:text-[#6E6256]/55 focus:border-[#556B57] focus:bg-[#FCF8F0] focus:outline-none"
                       />
@@ -470,7 +492,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                 <div className="pt-2">
                   <button
                     type="submit"
-                    disabled={submitting || !selectedSlotId}
+                    disabled={loading || submitting || !selectedSlotId || maxCapacity === 0}
                     className="salon-seal-btn flex w-full items-center justify-center gap-2.5 px-6 py-4 text-xs font-bold uppercase tracking-[0.22em] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Sparkles className="h-4 w-4" />
@@ -549,7 +571,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
                   </div>
                   <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                     <span className="text-[#6E6256]">Guest Name</span>
-                    <span className="font-medium text-[#2E2620]">{specialRequests.trim()}</span>
+                    <span className="font-medium text-[#2E2620]">{guestName.trim()}</span>
                   </div>
                   <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                     <span className="text-[#6E6256]">Email Address</span>

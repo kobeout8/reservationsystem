@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
   Calendar,
@@ -24,19 +24,32 @@ import type {
   SiteSettings,
   TimeSlot,
 } from "@/lib/types";
+import { getTodayMyt } from "@/lib/date";
 
 interface AdminDashboardProps {
   initialSettings: SiteSettings;
   calendarFeedToken: string;
 }
 
+const emptySubscribe = () => () => {};
+
+async function safeJson(res: Response) {
+  return res.json().catch(() => ({}));
+}
+
 export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDashboardProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"reservations" | "settings">("reservations");
   const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const originHost = useSyncExternalStore(
+    emptySubscribe,
+    () => window.location.host,
+    () => ""
+  );
 
-  // Daily Reservations State
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
+  // Daily Reservations State (MYT)
+  const [selectedDate, setSelectedDate] = useState(() => getTodayMyt());
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [activeTables, setActiveTables] = useState<RestaurantTable[]>([]);
   const [activeSlots, setActiveSlots] = useState<TimeSlot[]>([]);
@@ -49,8 +62,8 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
 
   // Open Dates Calendar State
   const [calMonth, setCalMonth] = useState(() => {
-    const now = new Date();
-    return new Date(now.getFullYear(), now.getMonth(), 1);
+    const [y, m] = getTodayMyt().split("-").map(Number);
+    return new Date(y, m - 1, 1);
   });
   const [openDates, setOpenDates] = useState<string[]>([]);
   const [bookingCounts, setBookingCounts] = useState<Record<string, number>>({});
@@ -66,76 +79,121 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
   const [newSlotTime, setNewSlotTime] = useState("18:00");
   const [newSlotPeriod, setNewSlotPeriod] = useState("Dinner");
 
-  function showToast(type: "ok" | "err", msg: string) {
-    setToast({ type, msg });
-    setTimeout(() => setToast(null), 4500);
-  }
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
-  const loadDailyReservations = useCallback(async (dateStr: string) => {
-    setLoadingRes(true);
+  const showToast = useCallback((type: "ok" | "err", msg: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToast({ type, msg });
+    toastTimerRef.current = setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, 4500);
+  }, []);
+
+  const loadDailyReservations = useCallback(
+    async (dateStr: string) => {
+      setLoadingRes(true);
+      try {
+        const res = await fetch(`/api/admin/reservations?date=${dateStr}`, { cache: "no-store" });
+        if (res.status === 401) {
+          router.refresh();
+          return;
+        }
+        const data = await safeJson(res);
+        if (res.ok) {
+          setReservations(data.reservations || []);
+          setActiveTables(data.tables || []);
+          setActiveSlots(data.timeSlots || []);
+        } else {
+          showToast("err", data.error || "Failed to load daily reservations.");
+        }
+      } catch {
+        showToast("err", "Unable to reach server.");
+      } finally {
+        setLoadingRes(false);
+      }
+    },
+    [router, showToast]
+  );
+
+  const loadSettingsData = useCallback(async () => {
     try {
-      const res = await fetch(`/api/admin/reservations?date=${dateStr}`, { cache: "no-store" });
-      if (res.status === 401) {
+      const [openRes, tablesRes, slotsRes] = await Promise.all([
+        fetch("/api/admin/open-dates", { cache: "no-store" }),
+        fetch("/api/admin/tables", { cache: "no-store" }),
+        fetch("/api/admin/time-slots", { cache: "no-store" }),
+      ]);
+
+      if (openRes.status === 401 || tablesRes.status === 401 || slotsRes.status === 401) {
         router.refresh();
         return;
       }
-      const data = await res.json();
-      if (res.ok) {
-        setReservations(data.reservations || []);
-        setActiveTables(data.tables || []);
-        setActiveSlots(data.timeSlots || []);
+
+      if (openRes.ok) {
+        const d = await safeJson(openRes);
+        setOpenDates(d.openDates || []);
+        setBookingCounts(d.bookingCounts || {});
       }
-    } finally {
-      setLoadingRes(false);
+      if (tablesRes.ok) {
+        const d = await safeJson(tablesRes);
+        setAllTables(d.tables || []);
+      }
+      if (slotsRes.ok) {
+        const d = await safeJson(slotsRes);
+        setAllSlots(d.timeSlots || []);
+      }
+    } catch {
+      showToast("err", "Failed to load settings data.");
     }
-  }, [router]);
-
-  const loadSettingsData = useCallback(async () => {
-    const [openRes, tablesRes, slotsRes] = await Promise.all([
-      fetch("/api/admin/open-dates", { cache: "no-store" }),
-      fetch("/api/admin/tables", { cache: "no-store" }),
-      fetch("/api/admin/time-slots", { cache: "no-store" }),
-    ]);
-
-    if (openRes.ok) {
-      const d = await openRes.json();
-      setOpenDates(d.openDates || []);
-      setBookingCounts(d.bookingCounts || {});
-    }
-    if (tablesRes.ok) {
-      const d = await tablesRes.json();
-      setAllTables(d.tables || []);
-    }
-    if (slotsRes.ok) {
-      const d = await slotsRes.json();
-      setAllSlots(d.timeSlots || []);
-    }
-  }, []);
+  }, [router, showToast]);
 
   useEffect(() => {
-    if (activeTab === "reservations") {
-      loadDailyReservations(selectedDate);
-    } else {
-      loadSettingsData();
-    }
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      if (activeTab === "reservations") {
+        void loadDailyReservations(selectedDate);
+      } else {
+        void loadSettingsData();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [activeTab, selectedDate, loadDailyReservations, loadSettingsData]);
 
   async function handleLogout() {
-    await fetch("/api/admin/logout", { method: "POST" });
-    router.refresh();
+    try {
+      await fetch("/api/admin/logout", { method: "POST" });
+    } finally {
+      router.refresh();
+    }
   }
 
   async function handleReservationStatus(id: string, status: "confirmed" | "cancelled") {
-    const res = await fetch("/api/admin/reservations", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status }),
-    });
-    if (res.ok) {
-      showToast("ok", `Reservation ${status}.`);
-      loadDailyReservations(selectedDate);
-    } else {
-      showToast("err", "Failed to update reservation.");
+    try {
+      const res = await fetch("/api/admin/reservations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      const data = await safeJson(res);
+      if (res.ok) {
+        showToast("ok", `Reservation ${status}.`);
+        loadDailyReservations(selectedDate);
+      } else {
+        showToast("err", data.error || "Failed to update reservation.");
+      }
+    } catch {
+      showToast("err", "Unable to update reservation.");
     }
   }
 
@@ -149,13 +207,15 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(settings),
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (res.ok) {
         setSettings(data.settings);
         showToast("ok", "Site settings saved.");
       } else {
         showToast("err", data.error || "Failed to save settings.");
       }
+    } catch {
+      showToast("err", "Unable to save settings.");
     } finally {
       setSavingSettings(false);
     }
@@ -172,20 +232,22 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
         method: "POST",
         body: formData,
       });
-      const data = await res.json();
+      const data = await safeJson(res);
       if (res.ok && data.url) {
         setSettings((prev) => ({ ...prev, hero_image_url: data.url }));
-        showToast("ok", "Photo uploaded. Click Save Settings to publish.");
+        showToast("ok", "Photo uploaded. Click Save Branding & Copy to publish.");
       } else {
         showToast("err", data.error || "Photo upload failed.");
       }
+    } catch {
+      showToast("err", "Photo upload failed.");
     } finally {
       setUploadingPhoto(false);
     }
   }
 
-  // Settings B: Open Dates Calendar
-  const todayIso = new Date().toISOString().slice(0, 10);
+  // Settings B: Open Dates Calendar (MYT)
+  const todayIso = getTodayMyt();
   const calendarDays = useMemo(() => {
     const year = calMonth.getFullYear();
     const month = calMonth.getMonth();
@@ -211,16 +273,22 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
       if (!confirmed) return;
     }
 
-    const res = await fetch("/api/admin/open-dates", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "toggle", date: dateStr }),
-    });
-    if (res.ok) {
-      const d = await res.json();
-      setOpenDates((prev) =>
-        d.open ? [...prev, dateStr].sort() : prev.filter((x) => x !== dateStr)
-      );
+    try {
+      const res = await fetch("/api/admin/open-dates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle", date: dateStr }),
+      });
+      const d = await safeJson(res);
+      if (res.ok) {
+        setOpenDates((prev) =>
+          d.open ? [...prev, dateStr].sort() : prev.filter((x) => x !== dateStr)
+        );
+      } else {
+        showToast("err", d.error || "Failed to update date.");
+      }
+    } catch {
+      showToast("err", "Failed to update date.");
     }
   }
 
@@ -232,28 +300,42 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
       return dow === 0 || dow === 5 || dow === 6;
     });
     if (weekends.length === 0) return;
-    const res = await fetch("/api/admin/open-dates", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "add_many", dates: weekends }),
-    });
-    if (res.ok) {
-      showToast("ok", "Opened all Fri–Sun dates this month.");
-      loadSettingsData();
+    try {
+      const res = await fetch("/api/admin/open-dates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "add_many", dates: weekends }),
+      });
+      const d = await safeJson(res);
+      if (res.ok) {
+        showToast("ok", "Opened all Fri–Sun dates this month.");
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Failed to open weekends.");
+      }
+    } catch {
+      showToast("err", "Failed to open weekends.");
     }
   }
 
   async function clearMonthDates() {
     const monthDates = calendarDays.filter((d): d is string => Boolean(d && d >= todayIso));
     if (monthDates.length === 0) return;
-    const res = await fetch("/api/admin/open-dates", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "remove_many", dates: monthDates }),
-    });
-    if (res.ok) {
-      showToast("ok", "Cleared open dates for this month.");
-      loadSettingsData();
+    try {
+      const res = await fetch("/api/admin/open-dates", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "remove_many", dates: monthDates }),
+      });
+      const d = await safeJson(res);
+      if (res.ok) {
+        showToast("ok", "Cleared open dates for this month.");
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Failed to clear month dates.");
+      }
+    } catch {
+      showToast("err", "Failed to clear month dates.");
     }
   }
 
@@ -261,42 +343,59 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
   async function handleAddTable(e: React.FormEvent) {
     e.preventDefault();
     if (!newTableName.trim()) return;
-    const res = await fetch("/api/admin/tables", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newTableName.trim(),
-        capacity: newTableCap,
-        sort_order: (allTables.length + 1) * 10,
-      }),
-    });
-    if (res.ok) {
-      setNewTableName("");
-      showToast("ok", "Table added.");
-      loadSettingsData();
-    } else {
-      const d = await res.json();
-      showToast("err", d.error || "Failed to add table.");
+    try {
+      const res = await fetch("/api/admin/tables", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newTableName.trim(),
+          capacity: newTableCap,
+          sort_order: (allTables.length + 1) * 10,
+        }),
+      });
+      const d = await safeJson(res);
+      if (res.ok) {
+        setNewTableName("");
+        showToast("ok", "Table added.");
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Failed to add table.");
+      }
+    } catch {
+      showToast("err", "Failed to add table.");
     }
   }
 
   async function handleToggleTable(t: RestaurantTable) {
-    const res = await fetch("/api/admin/tables", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...t, is_active: !t.is_active }),
-    });
-    if (res.ok) loadSettingsData();
+    try {
+      const res = await fetch("/api/admin/tables", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...t, is_active: !t.is_active }),
+      });
+      const d = await safeJson(res);
+      if (res.ok) {
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Failed to update table.");
+      }
+    } catch {
+      showToast("err", "Failed to update table.");
+    }
   }
 
   async function handleDeleteTable(id: number) {
-    const res = await fetch(`/api/admin/tables?id=${id}`, { method: "DELETE" });
-    const d = await res.json();
-    if (res.ok) {
-      showToast("ok", "Table deleted.");
-      loadSettingsData();
-    } else {
-      showToast("err", d.error || "Cannot delete table.");
+    try {
+      const res = await fetch(`/api/admin/tables?id=${id}`, { method: "DELETE" });
+      const d = await safeJson(res);
+      if (res.ok) {
+        showToast("ok", "Table deleted.");
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Cannot delete table.");
+      }
+    } catch {
+      showToast("err", "Failed to delete table.");
     }
   }
 
@@ -304,43 +403,60 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
   async function handleAddSlot(e: React.FormEvent) {
     e.preventDefault();
     if (!newSlotLabel.trim()) return;
-    const res = await fetch("/api/admin/time-slots", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        label: newSlotLabel.trim(),
-        start_time: newSlotTime,
-        period: newSlotPeriod,
-        sort_order: (allSlots.length + 1) * 10,
-      }),
-    });
-    if (res.ok) {
-      setNewSlotLabel("");
-      showToast("ok", "Time slot added.");
-      loadSettingsData();
-    } else {
-      const d = await res.json();
-      showToast("err", d.error || "Failed to add time slot.");
+    try {
+      const res = await fetch("/api/admin/time-slots", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          label: newSlotLabel.trim(),
+          start_time: newSlotTime,
+          period: newSlotPeriod,
+          sort_order: (allSlots.length + 1) * 10,
+        }),
+      });
+      const d = await safeJson(res);
+      if (res.ok) {
+        setNewSlotLabel("");
+        showToast("ok", "Time slot added.");
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Failed to add time slot.");
+      }
+    } catch {
+      showToast("err", "Failed to add time slot.");
     }
   }
 
   async function handleToggleSlot(s: TimeSlot) {
-    const res = await fetch("/api/admin/time-slots", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...s, is_active: !s.is_active }),
-    });
-    if (res.ok) loadSettingsData();
+    try {
+      const res = await fetch("/api/admin/time-slots", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...s, is_active: !s.is_active }),
+      });
+      const d = await safeJson(res);
+      if (res.ok) {
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Failed to update time slot.");
+      }
+    } catch {
+      showToast("err", "Failed to update time slot.");
+    }
   }
 
   async function handleDeleteSlot(id: number) {
-    const res = await fetch(`/api/admin/time-slots?id=${id}`, { method: "DELETE" });
-    const d = await res.json();
-    if (res.ok) {
-      showToast("ok", "Time slot deleted.");
-      loadSettingsData();
-    } else {
-      showToast("err", d.error || "Cannot delete time slot.");
+    try {
+      const res = await fetch(`/api/admin/time-slots?id=${id}`, { method: "DELETE" });
+      const d = await safeJson(res);
+      if (res.ok) {
+        showToast("ok", "Time slot deleted.");
+        loadSettingsData();
+      } else {
+        showToast("err", d.error || "Cannot delete time slot.");
+      }
+    } catch {
+      showToast("err", "Failed to delete time slot.");
     }
   }
 
@@ -440,7 +556,11 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <a
-                  href={`webcal://${typeof window !== "undefined" ? window.location.host : "localhost:3000"}/api/calendar/feed?token=${calendarFeedToken}`}
+                  href={
+                    originHost
+                      ? `webcal://${originHost}/api/calendar/feed?token=${calendarFeedToken}`
+                      : `/api/calendar/feed?token=${calendarFeedToken}`
+                  }
                   className="border border-[#556B57] bg-[#556B57] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-[#FFFDF8] transition hover:bg-[#435745]"
                 >
                   Subscribe on iPhone Calendar
@@ -448,8 +568,7 @@ export function AdminDashboard({ initialSettings, calendarFeedToken }: AdminDash
                 <button
                   type="button"
                   onClick={() => {
-                    const host =
-                      typeof window !== "undefined" ? window.location.host : "localhost:3000";
+                    const host = originHost || window.location.host;
                     const url = `https://${host}/api/calendar/feed?token=${calendarFeedToken}`;
                     navigator.clipboard?.writeText(url);
                     showToast("ok", "Calendar feed URL copied to clipboard.");

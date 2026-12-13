@@ -2,25 +2,61 @@ import { cookies } from "next/headers";
 
 export const ADMIN_COOKIE_NAME = "mc_admin_session";
 
-function getSessionSecret(): string {
-  return (
-    process.env.ADMIN_SESSION_SECRET ||
-    process.env.ADMIN_PASSWORD ||
-    "maison-celadon-dev-secret-key"
-  );
+function getSessionSecret(): string | null {
+  if (process.env.ADMIN_SESSION_SECRET) {
+    return process.env.ADMIN_SESSION_SECRET;
+  }
+  if (process.env.ADMIN_PASSWORD) {
+    return process.env.ADMIN_PASSWORD;
+  }
+  if (process.env.NODE_ENV === "production") {
+    return null;
+  }
+  return "maison-celadon-dev-secret-key";
 }
 
-export function getAdminPassword(): string {
-  if (!process.env.ADMIN_PASSWORD) {
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(
-        "[Admin Auth] ADMIN_PASSWORD is not set. Falling back to default password."
-      );
-      return "angela&simbabuibui";
-    }
-    return "angela&simbabuibui";
+export function getAdminPassword(): string | null {
+  if (process.env.ADMIN_PASSWORD) {
+    return process.env.ADMIN_PASSWORD;
   }
-  return process.env.ADMIN_PASSWORD;
+  if (process.env.NODE_ENV === "production") {
+    return null;
+  }
+  console.warn(
+    "[Admin Auth] ADMIN_PASSWORD is not set. Falling back to default development password."
+  );
+  return "angela&simbabuibui";
+}
+
+export function isAdminAuthConfigured(): boolean {
+  return Boolean(getAdminPassword() && getSessionSecret());
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const data = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+export async function verifyAdminPassword(candidate: string): Promise<boolean> {
+  const expected = getAdminPassword();
+  if (!expected) return false;
+  const [candidateHash, expectedHash] = await Promise.all([
+    sha256Hex(candidate),
+    sha256Hex(expected),
+  ]);
+  return constantTimeEqual(candidateHash, expectedHash);
 }
 
 export function getSessionCookieOptions() {
@@ -49,14 +85,21 @@ async function hmacSign(payload: string, secret: string): Promise<string> {
 }
 
 export async function createAdminSessionToken(): Promise<string> {
+  const secret = getSessionSecret();
+  if (!secret) {
+    throw new Error("Admin session secret is not configured.");
+  }
   const exp = Date.now() + 1000 * 60 * 60 * 24 * 7;
   const payload = `admin:${exp}`;
-  const sig = await hmacSign(payload, getSessionSecret());
+  const sig = await hmacSign(payload, secret);
   return `${payload}.${sig}`;
 }
 
 export async function verifyAdminSessionToken(token: string | undefined): Promise<boolean> {
   if (!token) return false;
+  const secret = getSessionSecret();
+  if (!secret) return false;
+
   const dotIndex = token.lastIndexOf(".");
   if (dotIndex === -1) return false;
 
@@ -68,15 +111,8 @@ export async function verifyAdminSessionToken(token: string | undefined): Promis
   const exp = Number(expStr);
   if (!Number.isFinite(exp) || Date.now() > exp) return false;
 
-  const expectedSig = await hmacSign(payload, getSessionSecret());
-  if (sig.length !== expectedSig.length) return false;
-
-  // Constant-time comparison
-  let diff = 0;
-  for (let i = 0; i < sig.length; i++) {
-    diff |= sig.charCodeAt(i) ^ expectedSig.charCodeAt(i);
-  }
-  return diff === 0;
+  const expectedSig = await hmacSign(payload, secret);
+  return constantTimeEqual(sig, expectedSig);
 }
 
 export async function isAdminAuthenticated(): Promise<boolean> {
@@ -90,18 +126,18 @@ export async function isAdminAuthenticated(): Promise<boolean> {
 }
 
 export async function getCalendarFeedToken(): Promise<string> {
-  const digest = await hmacSign("calendar-feed:v1", getSessionSecret());
+  const secret = getSessionSecret();
+  if (!secret) {
+    throw new Error("Admin session secret is not configured.");
+  }
+  const digest = await hmacSign("calendar-feed:v1", secret);
   return digest.slice(0, 32);
 }
 
 export async function verifyCalendarFeedToken(token: string | null): Promise<boolean> {
   if (!token) return false;
+  const secret = getSessionSecret();
+  if (!secret) return false;
   const expected = await getCalendarFeedToken();
-  if (token.length !== expected.length) return false;
-
-  let diff = 0;
-  for (let i = 0; i < token.length; i++) {
-    diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
-  }
-  return diff === 0;
+  return constantTimeEqual(token, expected);
 }

@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { CheckCircle2, ArrowLeft } from "lucide-react";
 import { getSiteSettings } from "@/lib/settings";
+import { isValidIsoDate } from "@/lib/date";
 import { BotanicalCrest, BotanicalFlourish, CornerFiligree } from "@/components/BotanicalFlourish";
 
 export const dynamic = "force-dynamic";
 
 function formatDisplayDate(isoDate?: string): string {
-  if (!isoDate) return "";
+  if (!isoDate || !isValidIsoDate(isoDate)) return "—";
   const [y, m, d] = isoDate.split("-").map(Number);
-  if (!y || !m || !d) return isoDate;
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.toLocaleDateString("en-US", {
     weekday: "long",
@@ -33,6 +33,11 @@ export default async function ConfirmPage({
   }>;
 }) {
   const [settings, params] = await Promise.all([getSiteSettings(), searchParams]);
+  const parsedParty = Number(params.party);
+  const partyDisplay =
+    Number.isInteger(parsedParty) && parsedParty > 0
+      ? `${parsedParty} ${parsedParty === 1 ? "Guest" : "Guests"}`
+      : "—";
 
   return (
     <main className="min-h-screen px-4 py-10 sm:py-16">
@@ -83,9 +88,7 @@ export default async function ConfirmPage({
               </div>
               <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                 <span className="text-[#6E6256]">Party Size</span>
-                <span className="font-medium text-[#2E2620]">
-                  {params.party ? `${params.party} Guests` : "—"}
-                </span>
+                <span className="font-medium text-[#2E2620]">{partyDisplay}</span>
               </div>
               <div className="flex justify-between border-b border-dashed border-[#C8B18E]/70 py-2">
                 <span className="text-[#6E6256]">Assigned Table</span>

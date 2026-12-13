@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import { getTodayMyt, isValidIsoDate } from "@/lib/date";
 
 export async function GET(request: NextRequest) {
   if (!(await isAdminAuthenticated())) {
@@ -11,7 +12,11 @@ export async function GET(request: NextRequest) {
   }
 
   const { searchParams } = new URL(request.url);
-  const date = searchParams.get("date") || new Date().toISOString().slice(0, 10);
+  const dateParam = searchParams.get("date");
+  if (dateParam && !isValidIsoDate(dateParam)) {
+    return NextResponse.json({ error: "Invalid date format." }, { status: 400 });
+  }
+  const date = dateParam || getTodayMyt();
 
   const supabase = getSupabaseAdmin();
 
@@ -70,6 +75,15 @@ export async function PATCH(request: NextRequest) {
     .single();
 
   if (error) {
+    if (error.code === "23505") {
+      return NextResponse.json(
+        {
+          error:
+            "Cannot restore this reservation because the assigned table is already booked for that time slot.",
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

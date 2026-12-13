@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Lato } from "next/font/google";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/settings";
+import { getSiteSettings } from "@/lib/settings";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -16,21 +16,23 @@ const lato = Lato({
   variable: "--font-lato",
 });
 
-export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://reservationsystem.vercel.app"
-  ),
-  title: `Seriously Bakery — ${DEFAULT_SITE_SETTINGS.booking_title}`,
-  description: DEFAULT_SITE_SETTINGS.welcome_subtitle,
-  openGraph: {
-    siteName: "Seriously Bakery",
-    title: `Seriously Bakery — ${DEFAULT_SITE_SETTINGS.booking_title}`,
-    description: DEFAULT_SITE_SETTINGS.welcome_subtitle,
-    images: DEFAULT_SITE_SETTINGS.hero_image_url
-      ? [{ url: DEFAULT_SITE_SETTINGS.hero_image_url }]
-      : [],
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const settings = await getSiteSettings();
+  const title = `${settings.restaurant_name} — ${settings.booking_title}`;
+  return {
+    metadataBase: new URL(
+      process.env.NEXT_PUBLIC_SITE_URL || "https://reservationsystem.vercel.app"
+    ),
+    title,
+    description: settings.welcome_subtitle,
+    openGraph: {
+      siteName: settings.restaurant_name,
+      title,
+      description: settings.welcome_subtitle,
+      images: settings.hero_image_url ? [{ url: settings.hero_image_url }] : [],
+    },
+  };
+}
 
 export default function RootLayout({
   children,

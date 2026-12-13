@@ -2,8 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   ADMIN_COOKIE_NAME,
   createAdminSessionToken,
-  getAdminPassword,
   getSessionCookieOptions,
+  isAdminAuthConfigured,
+  verifyAdminPassword,
 } from "@/lib/auth";
 import {
   clearRateLimit,
@@ -17,6 +18,16 @@ const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
   try {
+    if (!isAdminAuthConfigured()) {
+      return NextResponse.json(
+        {
+          error:
+            "Admin authentication is not configured on this server. Please set ADMIN_PASSWORD and ADMIN_SESSION_SECRET.",
+        },
+        { status: 503 }
+      );
+    }
+
     const clientIp = getClientIp(request);
     const rateKey = `admin-login:${clientIp}`;
     const rateCheck = peekRateLimit(rateKey, LOGIN_LIMIT, LOGIN_WINDOW_MS);
@@ -44,8 +55,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const expectedPassword = getAdminPassword();
-    if (password !== expectedPassword) {
+    const valid = await verifyAdminPassword(password);
+    if (!valid) {
       recordRateLimitHit(rateKey, LOGIN_WINDOW_MS);
       return NextResponse.json(
         { error: "Invalid password. Please try again." },

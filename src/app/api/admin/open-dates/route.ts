@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import { getTodayMyt, isValidIsoDate } from "@/lib/date";
 
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
@@ -11,7 +12,7 @@ export async function GET() {
   }
 
   const supabase = getSupabaseAdmin();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayMyt();
 
   const [openRes, countsRes] = await Promise.all([
     supabase.from("open_dates").select("date").gte("date", today).order("date"),
@@ -49,8 +50,16 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null);
   const { action, date, dates } = body || {};
   const supabase = getSupabaseAdmin();
+  const today = getTodayMyt();
 
-  if (action === "toggle" && date) {
+  if (action === "toggle" && typeof date === "string") {
+    if (!isValidIsoDate(date)) {
+      return NextResponse.json({ error: "Invalid date format." }, { status: 400 });
+    }
+    if (date < today) {
+      return NextResponse.json({ error: "Cannot modify a past date." }, { status: 400 });
+    }
+
     const { data: existing } = await supabase
       .from("open_dates")
       .select("date")
@@ -69,7 +78,13 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "add_many" && Array.isArray(dates) && dates.length > 0) {
-    const rows = dates.map((d: string) => ({ date: d }));
+    const validDates = dates
+      .map((d) => String(d).trim())
+      .filter((d) => isValidIsoDate(d) && d >= today);
+    if (validDates.length === 0) {
+      return NextResponse.json({ error: "No valid upcoming dates provided." }, { status: 400 });
+    }
+    const rows = validDates.map((d) => ({ date: d }));
     const { error } = await supabase
       .from("open_dates")
       .upsert(rows, { onConflict: "date" });
@@ -78,7 +93,13 @@ export async function POST(request: NextRequest) {
   }
 
   if (action === "remove_many" && Array.isArray(dates) && dates.length > 0) {
-    const { error } = await supabase.from("open_dates").delete().in("date", dates);
+    const validDates = dates
+      .map((d) => String(d).trim())
+      .filter((d) => isValidIsoDate(d) && d >= today);
+    if (validDates.length === 0) {
+      return NextResponse.json({ error: "No valid upcoming dates provided." }, { status: 400 });
+    }
+    const { error } = await supabase.from("open_dates").delete().in("date", validDates);
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
   }

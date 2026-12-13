@@ -90,7 +90,7 @@ DECLARE
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtext(p_date::TEXT || ':' || p_time_slot_id::TEXT));
 
-  IF p_date < CURRENT_DATE THEN
+  IF p_date < (NOW() AT TIME ZONE 'Asia/Kuala_Lumpur')::DATE THEN
     RAISE EXCEPTION 'Cannot book a past date.' USING ERRCODE = 'P0001';
   END IF;
 

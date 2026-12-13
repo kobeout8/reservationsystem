@@ -1,10 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
+import { getCurrentTimeMyt, getTodayMyt, isValidIsoDate } from "@/lib/date";
 import type { AvailabilitySlot } from "@/lib/types";
-
-function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
 
 export async function GET(request: NextRequest) {
   if (!isSupabaseConfigured()) {
@@ -18,12 +15,21 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url);
     const requestedDate = searchParams.get("date");
     const partySizeParam = Number(searchParams.get("partySize") || "2");
-    const partySize = Number.isFinite(partySizeParam) && partySizeParam > 0 ? partySizeParam : 2;
-    const today = getTodayIso();
+    const partySize =
+      Number.isInteger(partySizeParam) && partySizeParam > 0 ? partySizeParam : 2;
 
+    if (requestedDate && !isValidIsoDate(requestedDate)) {
+      return NextResponse.json(
+        { error: "Invalid date format. Expected YYYY-MM-DD." },
+        { status: 400 }
+      );
+    }
+
+    const today = getTodayMyt();
+    const currentTimeMyt = getCurrentTimeMyt();
     const supabase = getSupabaseAdmin();
 
-    // 1. Fetch upcoming open dates (strict whitelist)
+    // 1. Fetch upcoming open dates (strict whitelist in MYT)
     const { data: openDateRows, error: openDatesError } = await supabase
       .from("open_dates")
       .select("date")
@@ -98,17 +104,21 @@ export async function GET(request: NextRequest) {
     }
 
     const eligibleTables = activeTables.filter((t) => t.capacity >= partySize);
+    const isTargetToday = targetDate === today;
 
     const slots: AvailabilitySlot[] = (timeSlots || []).map((slot) => {
       const bookedSet = bookedBySlot.get(slot.id) || new Set<number>();
       const remaining = eligibleTables.filter((t) => !bookedSet.has(t.id)).length;
+      const slotStart = String(slot.start_time || "").slice(0, 8);
+      const isPastSlotToday = isTargetToday && slotStart <= currentTimeMyt;
+
       return {
         id: slot.id,
         label: slot.label,
         start_time: slot.start_time,
         period: slot.period,
-        available: remaining > 0,
-        remaining_tables: remaining,
+        available: remaining > 0 && !isPastSlotToday,
+        remaining_tables: isPastSlotToday ? 0 : remaining,
       };
     });
 

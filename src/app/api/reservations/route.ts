@@ -3,6 +3,7 @@ import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/supabase";
 import { getSiteSettings } from "@/lib/settings";
 import { sendReservationConfirmationEmail } from "@/lib/email";
 import { consumeRateLimit, getClientIp } from "@/lib/rate-limit";
+import { getCurrentTimeMyt, getTodayMyt, isValidIsoDate } from "@/lib/date";
 
 const RESERVATION_LIMIT = 5;
 const RESERVATION_WINDOW_MS = 15 * 60 * 1000;
@@ -70,6 +71,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const dateStr = String(date).trim();
+    if (!isValidIsoDate(dateStr)) {
+      return NextResponse.json(
+        { error: "Please select a valid reservation date (YYYY-MM-DD)." },
+        { status: 400 }
+      );
+    }
+
+    const todayMyt = getTodayMyt();
+    if (dateStr < todayMyt) {
+      return NextResponse.json(
+        { error: "Cannot book a past date." },
+        { status: 400 }
+      );
+    }
+
     const parsedPartySize = Number(partySize);
     const parsedSlotId = Number(timeSlotId);
 
@@ -96,8 +113,35 @@ export async function POST(request: NextRequest) {
     }
 
     const supabase = getSupabaseAdmin();
+
+    // Reject same-day slots whose start_time <= current MYT time
+    if (dateStr === todayMyt) {
+      const { data: slotRow, error: slotErr } = await supabase
+        .from("time_slots")
+        .select("start_time, is_active")
+        .eq("id", parsedSlotId)
+        .maybeSingle();
+
+      if (slotErr) {
+        return NextResponse.json({ error: slotErr.message }, { status: 500 });
+      }
+      if (!slotRow || !slotRow.is_active) {
+        return NextResponse.json(
+          { error: "Selected seating time is no longer available." },
+          { status: 409 }
+        );
+      }
+      const slotStart = String(slotRow.start_time || "").slice(0, 8);
+      if (slotStart <= getCurrentTimeMyt()) {
+        return NextResponse.json(
+          { error: "This seating time has already passed for today." },
+          { status: 409 }
+        );
+      }
+    }
+
     const { data, error } = await supabase.rpc("create_reservation", {
-      p_date: String(date),
+      p_date: dateStr,
       p_time_slot_id: parsedSlotId,
       p_party_size: parsedPartySize,
       p_guest_name: String(guestName).trim(),
@@ -121,7 +165,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const origin = request.headers.get("origin") || new URL(request.url).origin;
     const settings = await getSiteSettings();
     const { sent: emailSent, error: emailError } =
       await sendReservationConfirmationEmail({
@@ -134,7 +177,6 @@ export async function POST(request: NextRequest) {
         partySize: created.party_size,
         specialRequests: created.special_requests,
         settings,
-        origin,
       });
 
     return NextResponse.json(

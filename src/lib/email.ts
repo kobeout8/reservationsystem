@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import type { SiteSettings } from "./types";
+import { isValidIsoDate } from "./date";
 
 interface SendConfirmationEmailParams {
   to: string;
@@ -11,10 +12,23 @@ interface SendConfirmationEmailParams {
   partySize: number;
   specialRequests?: string | null;
   settings: SiteSettings;
-  origin: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/[\r\n]+/g, " ").trim();
 }
 
 function formatDisplayDate(isoDate: string): string {
+  if (!isValidIsoDate(isoDate)) return isoDate;
   const [y, m, d] = isoDate.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
   return date.toLocaleDateString("en-US", {
@@ -36,19 +50,23 @@ export async function sendReservationConfirmationEmail(
   }
 
   const resend = new Resend(apiKey);
-  const from =
-    process.env.RESEND_FROM_EMAIL ||
-    `${params.settings.restaurant_name} <onboarding@resend.dev>`;
+  const safeRestaurantName = sanitizeHeaderValue(params.settings.restaurant_name);
+  const from = sanitizeHeaderValue(
+    process.env.RESEND_FROM_EMAIL || `${safeRestaurantName} <onboarding@resend.dev>`
+  );
+  const subject = sanitizeHeaderValue(
+    `Reservation Confirmed (${params.confirmationCode}) — ${safeRestaurantName}`
+  );
   const formattedDate = formatDisplayDate(params.reservationDate);
-  const confirmUrl = `${params.origin}/confirm?code=${encodeURIComponent(
-    params.confirmationCode
-  )}&date=${encodeURIComponent(params.reservationDate)}&time=${encodeURIComponent(
-    params.timeSlotLabel
-  )}&party=${params.partySize}&table=${encodeURIComponent(
-    params.tableName
-  )}&name=${encodeURIComponent(params.guestName)}&email=${encodeURIComponent(
-    params.to
-  )}`;
+
+  const htmlRestaurantName = escapeHtml(params.settings.restaurant_name);
+  const htmlTagline = escapeHtml(params.settings.eyebrow_tagline);
+  const htmlGuestName = escapeHtml(params.guestName);
+  const htmlCode = escapeHtml(params.confirmationCode);
+  const htmlDate = escapeHtml(formattedDate);
+  const htmlTime = escapeHtml(params.timeSlotLabel);
+  const htmlTable = escapeHtml(params.tableName);
+  const htmlFooter = escapeHtml(params.settings.footer_note);
 
   const html = `
 <!DOCTYPE html>
@@ -56,7 +74,7 @@ export async function sendReservationConfirmationEmail(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Reservation Confirmed — ${params.settings.restaurant_name}</title>
+  <title>Reservation Confirmed — ${htmlRestaurantName}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#F7F2E9;font-family:Georgia,'Times New Roman',serif;color:#2E2620;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F7F2E9;padding:32px 16px;">
@@ -66,10 +84,10 @@ export async function sendReservationConfirmationEmail(
           <tr>
             <td style="border:1px solid #DDD2BF;padding:36px 32px;">
               <p style="margin:0 0 8px 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:2.5px;text-transform:uppercase;color:#556B57;text-align:center;">
-                ${params.settings.eyebrow_tagline}
+                ${htmlTagline}
               </p>
               <h1 style="margin:0 0 12px 0;font-size:32px;font-weight:normal;letter-spacing:0.5px;color:#2E2620;text-align:center;">
-                ${params.settings.restaurant_name}
+                ${htmlRestaurantName}
               </h1>
               <div style="width:64px;height:1px;background-color:#C8B18E;margin:0 auto 24px auto;"></div>
 
@@ -77,7 +95,7 @@ export async function sendReservationConfirmationEmail(
                 Table Reservation Confirmed
               </p>
               <p style="margin:0 0 24px 0;font-size:16px;line-height:1.6;color:#2E2620;text-align:center;">
-                Dear ${params.guestName},<br />
+                Dear ${htmlGuestName},<br />
                 We are delighted to confirm your upcoming table with us.
               </p>
 
@@ -87,15 +105,15 @@ export async function sendReservationConfirmationEmail(
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#2E2620;">
                       <tr>
                         <td style="padding:6px 0;color:#6E6256;width:42%;">Confirmation Code</td>
-                        <td style="padding:6px 0;font-weight:bold;letter-spacing:1px;color:#556B57;">${params.confirmationCode}</td>
+                        <td style="padding:6px 0;font-weight:bold;letter-spacing:1px;color:#556B57;">${htmlCode}</td>
                       </tr>
                       <tr>
                         <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;">Date</td>
-                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${formattedDate}</td>
+                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${htmlDate}</td>
                       </tr>
                       <tr>
                         <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;">Seating Time</td>
-                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${params.timeSlotLabel}</td>
+                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${htmlTime}</td>
                       </tr>
                       <tr>
                         <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;">Party Size</td>
@@ -103,11 +121,11 @@ export async function sendReservationConfirmationEmail(
                       </tr>
                       <tr>
                         <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;">Assigned Table</td>
-                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${params.tableName}</td>
+                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${htmlTable}</td>
                       </tr>
                       <tr>
                         <td style="padding:6px 0;color:#6E6256;border-top:1px solid #EAE2D3;">Guest Name</td>
-                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${params.guestName}</td>
+                        <td style="padding:6px 0;border-top:1px solid #EAE2D3;">${htmlGuestName}</td>
                       </tr>
                     </table>
                   </td>
@@ -120,7 +138,7 @@ export async function sendReservationConfirmationEmail(
 
               <div style="border-top:1px solid #DDD2BF;padding-top:18px;text-align:center;">
                 <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:11px;letter-spacing:1.2px;color:#8A7D6E;text-transform:uppercase;">
-                  ${params.settings.footer_note}
+                  ${htmlFooter}
                 </p>
               </div>
             </td>
@@ -137,7 +155,7 @@ export async function sendReservationConfirmationEmail(
     const { error } = await resend.emails.send({
       from,
       to: params.to,
-      subject: `Reservation Confirmed (${params.confirmationCode}) — ${params.settings.restaurant_name}`,
+      subject,
       html,
     });
 

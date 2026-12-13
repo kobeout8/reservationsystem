@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getSupabaseAdmin, isSupabaseConfigured } from "./supabase";
 import type { SiteSettings } from "./types";
 
@@ -21,7 +22,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   hero_focal_y: 50,
 };
 
-export async function getSiteSettings(): Promise<SiteSettings> {
+export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
   if (!isSupabaseConfigured()) {
     return DEFAULT_SITE_SETTINGS;
   }
@@ -45,4 +46,4 @@ export async function getSiteSettings(): Promise<SiteSettings> {
   } catch {
     return DEFAULT_SITE_SETTINGS;
   }
-}
+});
