@@ -10,6 +10,7 @@ import { BotanicalCrest, BotanicalFlourish, CornerFiligree } from "./BotanicalFl
 interface BookingExperienceProps {
   settings: SiteSettings;
   initialDate?: string;
+  initialPartySize?: number;
 }
 
 function formatDateChip(isoDate: string): { weekday: string; monthDay: string } {
@@ -40,12 +41,16 @@ function ChapterHeading({ numeral, title }: { numeral: string; title: string }) 
   );
 }
 
-export function BookingExperience({ settings, initialDate }: BookingExperienceProps) {
+export function BookingExperience({
+  settings,
+  initialDate,
+  initialPartySize,
+}: BookingExperienceProps) {
   const router = useRouter();
 
   const [openDates, setOpenDates] = useState<string[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(initialDate || "");
-  const [partySize, setPartySize] = useState<number>(2);
+  const [partySize, setPartySize] = useState<number>(initialPartySize ?? 2);
   const [maxCapacity, setMaxCapacity] = useState<number>(8);
   const [slots, setSlots] = useState<AvailabilitySlot[]>([]);
   const [selectedSlotId, setSelectedSlotId] = useState<number | null>(null);
@@ -107,7 +112,11 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
           const nextDate = data.nearestOpenDate || dates[0];
           setSelectedDate(nextDate);
           setSelectedSlotId(null);
-          router.replace(`/?date=${nextDate}`, { scroll: false });
+          const nextParams = new URLSearchParams({ date: nextDate });
+          if (initialPartySize !== undefined) {
+            nextParams.set("partySize", String(partySize));
+          }
+          router.replace(`/?${nextParams.toString()}`, { scroll: false });
         } else {
           setSelectedSlotId((prev) => {
             if (!prev) return null;
@@ -126,7 +135,7 @@ export function BookingExperience({ settings, initialDate }: BookingExperiencePr
     return () => {
       active = false;
     };
-  }, [selectedDate, partySize, initialDate, router, refreshTick]);
+  }, [selectedDate, partySize, initialDate, initialPartySize, router, refreshTick]);
 
   const groupedSlots = useMemo(() => {
     const groups: Record<string, AvailabilitySlot[]> = {};

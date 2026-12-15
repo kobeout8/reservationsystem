@@ -68,3 +68,23 @@ export function isValidIsoDate(dateStr: string): boolean {
     dt.getUTCDate() === d
   );
 }
+
+/**
+ * Returns the full English weekday name (e.g. "Sunday") for a YYYY-MM-DD string.
+ */
+export function getWeekdayForIsoDate(isoDate: string): string {
+  if (!isValidIsoDate(isoDate)) return "";
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+}
+
+/**
+ * Returns the current date and weekday in Malaysia Time (UTC+8),
+ * e.g. "2026-12-13 (Sunday)".
+ */
+export function getCurrentMytDateWithWeekday(now: Date = new Date()): string {
+  const today = getTodayMyt(now);
+  const weekday = getWeekdayForIsoDate(today);
+  return weekday ? `${today} (${weekday})` : today;
+}
